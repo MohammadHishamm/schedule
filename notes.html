@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Notes</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app">
+        <header class="header">
+            <h1>Notes</h1>
+            <div class="now">
+                <a class="small-btn link-btn" href="index.html">← Back to schedule</a>
+                <button id="toggle-theme" aria-label="Toggle theme">🌙</button>
+            </div>
+        </header>
+
+        <main class="schedule" style="grid-template-columns: 1fr;">
+            <section class="block" style="min-height: 50dvh;">
+                <div class="time">Write anything here</div>
+                <div class="content" style="font-weight: 400;">
+                    <textarea id="notes-area" placeholder="Type your thoughts..." style="width:100%; min-height: 50dvh; background: transparent; color: inherit; border: 1px dashed rgba(255,255,255,0.25); border-radius: 12px; padding: 12px; resize: vertical;"></textarea>
+                    <div id="save-status" style="margin-top:8px; font-size:12px; color: var(--muted);">Autosaved</div>
+                </div>
+            </section>
+        </main>
+
+        <footer class="footer"></footer>
+    </div>
+
+    <script src="notes.js"></script>
+</body>
+</html>
+
+
+
