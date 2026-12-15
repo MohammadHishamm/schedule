@@ -1,4 +1,4 @@
-const CACHE = 'daily-schedule-pwa-v2';
+const CACHE = 'daily-schedule-pwa-v3';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -11,7 +11,7 @@ const PRECACHE_URLS = [
   '/icons/icon-512.png',
   '/invitation.html',
   '/invitation.css',
-  '/invitation.js',
+  '/invitation/letter.js',
   '/invitation/raleway.woff2',
   '/invitation/card.webp',
   '/invitation/swan-l.webp',

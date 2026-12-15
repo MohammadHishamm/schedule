@@ -362,6 +362,20 @@
     const A = [78, 76, 74, 73, 71, 69, 71, 73], B = [74, 73, 71, 69, 67, 66, 67, 64];
     const C = [[74, 78], [81, 79], [78, 74], [78, 76], [74, 71], [74, 81], [79, 83], [81, 79]];
     const BEAT = .98;
+    // iPhones mute Web Audio when the silent switch is on, but not media playback.
+    // Newer iOS lets the page ask for that; older iOS needs a silent <audio> loop alongside.
+    const loop = (() => {
+      const n = 8000, v = new DataView(new ArrayBuffer(44 + n)), txt = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+      txt(0, 'RIFF'); v.setUint32(4, 36 + n, true); txt(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); txt(36, 'data'); v.setUint32(40, n, true);
+      for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+      const a = document.createElement('audio'); a.loop = true; a.preload = 'auto'; a.setAttribute('playsinline', ''); a.setAttribute('x-webkit-airplay', 'deny');
+      a.src = URL.createObjectURL(new Blob([v.buffer], { type: 'audio/wav' })); return a;
+    })();
+    const media = (play) => {
+      try { if (navigator.audioSession) navigator.audioSession.type = play ? 'playback' : 'auto'; } catch (e) { /* unsupported */ }
+      if (play) loop.play().catch(() => {}); else loop.pause();
+    };
     const init = () => {
       const X = window.AudioContext || window.webkitAudioContext; if (!X) return false;
       ac = new X(); master = ac.createGain(); master.gain.value = 0; master.connect(ac.destination);
@@ -391,15 +405,15 @@
       }
     };
     const play = () => {
-      if (!ac && !init()) return; ac.resume(); on = true; btn.hidden = false; btn.setAttribute('aria-pressed', 'true');
+      media(true); if (!ac && !init()) return; ac.resume(); on = true; btn.hidden = false; btn.setAttribute('aria-pressed', 'true');
       master.gain.cancelScheduledValues(ac.currentTime); master.gain.setTargetAtTime(.5, ac.currentTime, .4);
       next = Math.max(next, ac.currentTime + (bar ? .1 : 1.3)); clearInterval(timer); timer = setInterval(schedule, 300); schedule();
     };
-    const stop = () => { on = false; btn.setAttribute('aria-pressed', 'false'); clearInterval(timer); if (ac) master.gain.setTargetAtTime(0, ac.currentTime, .25); };
+    const stop = () => { on = false; btn.setAttribute('aria-pressed', 'false'); clearInterval(timer); if (ac) master.gain.setTargetAtTime(0, ac.currentTime, .25); setTimeout(() => { if (!on) media(false); }, 1200); };
     btn.addEventListener('click', () => (on ? stop() : play()));
     document.addEventListener('visibilitychange', () => {
       if (!ac || !on) return;
-      if (document.hidden) { clearInterval(timer); ac.suspend(); } else { ac.resume(); timer = setInterval(schedule, 300); }
+      if (document.hidden) { clearInterval(timer); ac.suspend(); loop.pause(); } else { media(true); ac.resume(); clearInterval(timer); timer = setInterval(schedule, 300); }
     });
     const noise = (t, len, freq, v, type = 'bandpass') => {
       const n = ac.sampleRate * len | 0, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
