@@ -404,12 +404,14 @@
         next += BEAT * 2; bar++;
       }
     };
+    const hint = $('volume'); let hintTimer = 0;
+    const remind = (ms) => { hint.classList.add('on'); clearTimeout(hintTimer); if (ms) hintTimer = setTimeout(() => hint.classList.remove('on'), ms); };
     const play = () => {
-      media(true); if (!ac && !init()) return; ac.resume(); on = true; btn.hidden = false; btn.setAttribute('aria-pressed', 'true');
+      media(true); if (!ac && !init()) return; ac.resume(); on = true; btn.hidden = false; btn.setAttribute('aria-pressed', 'true'); hint.classList.add('beside'); remind(8000);
       master.gain.cancelScheduledValues(ac.currentTime); master.gain.setTargetAtTime(.5, ac.currentTime, .4);
       next = Math.max(next, ac.currentTime + (bar ? .1 : 1.3)); clearInterval(timer); timer = setInterval(schedule, 300); schedule();
     };
-    const stop = () => { on = false; btn.setAttribute('aria-pressed', 'false'); clearInterval(timer); if (ac) master.gain.setTargetAtTime(0, ac.currentTime, .25); setTimeout(() => { if (!on) media(false); }, 1200); };
+    const stop = () => { on = false; hint.classList.remove('on'); btn.setAttribute('aria-pressed', 'false'); clearInterval(timer); if (ac) master.gain.setTargetAtTime(0, ac.currentTime, .25); setTimeout(() => { if (!on) media(false); }, 1200); };
     btn.addEventListener('click', () => (on ? stop() : play()));
     document.addEventListener('visibilitychange', () => {
       if (!ac || !on) return;
@@ -422,7 +424,7 @@
       const g = ac.createGain(); g.gain.value = v; s.connect(f); f.connect(g); g.connect(master); s.start(t);
     };
     return {
-      play,
+      play, remind,
       crack: () => { if (on) { const t = ac.currentTime; noise(t, .05, 2400, 1.1); noise(t + .045, .09, 900, 1.2); } },
       paper: (len = .8) => { if (on) noise(ac.currentTime, len, 3800, .16, 'highpass'); },
       chime: () => { if (on) [86, 90, 93, 98].forEach((n, i) => pluck(n, ac.currentTime + i * .09, .05, 2.6)); },
@@ -534,6 +536,7 @@
   air.start();
   // The envelope settles onto the table
   const arrive = () => {
+    setTimeout(() => { if (!opened) sound.remind(); }, calm ? 0 : 1200);
     animate(envelope, [{ opacity: 0, transform: 'translateY(-46px) rotate(-3deg) scale(1.05)' }, { opacity: 1, transform: 'none' }], { duration: 1700, easing: 'cubic-bezier(.16,.8,.2,1)' });
     animate($('caption-top'), [{ opacity: 0 }, { opacity: 1 }], { duration: 1200, delay: 900 });
     animate($('caption-bottom'), [{ opacity: 0 }, { opacity: 1 }], { duration: 1200, delay: 1500 });

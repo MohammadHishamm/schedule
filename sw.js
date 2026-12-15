@@ -1,4 +1,4 @@
-const CACHE = 'daily-schedule-pwa-v3';
+const CACHE = 'daily-schedule-pwa-v4';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -10,8 +10,8 @@ const PRECACHE_URLS = [
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/invitation.html',
-  '/invitation.css',
-  '/invitation/letter.js',
+  '/invitation/invite.css',
+  '/invitation/invite.js',
   '/invitation/raleway.woff2',
   '/invitation/card.webp',
   '/invitation/swan-l.webp',
@@ -57,7 +57,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  if (request.mode === 'navigate') {
+  // Pages and the invitation's code: newest version first, cache only when offline.
+  if (request.mode === 'navigate' || /^\/invitation\/.+\.(js|css)$/.test(url.pathname)) {
     event.respondWith(
       fetch(request)
         .then((res) => {
@@ -70,7 +71,7 @@ self.addEventListener('fetch', (event) => {
         .catch(() =>
           caches
             .match(request, { ignoreSearch: true })
-            .then((hit) => hit || caches.match('/index.html'))
+            .then((hit) => hit || (request.mode === 'navigate' ? caches.match('/index.html') : Response.error()))
         )
     );
     return;

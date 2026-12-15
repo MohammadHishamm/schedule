@@ -180,3 +180,20 @@ html { scroll-behavior: smooth; }
 .sound svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 1.400; stroke-linecap: round; stroke-linejoin: round; }
 .sound[aria-pressed="true"] .off { display: none; }
 .sound[aria-pressed="false"] { opacity: .7; }
+
+/* ---------- volume hint: sits in the corner, then steps aside for the music button ---------- */
+.volume {
+  position: fixed; z-index: 30; top: calc(10px + env(safe-area-inset-top)); right: calc(16px + env(safe-area-inset-right));
+  height: 36px; margin-top: 4px; padding: 0 12px 0 16px; border-radius: 999px; background: rgba(28, 9, 6, .78);
+  display: flex; align-items: center; gap: 8px; pointer-events: none;
+  color: var(--gold); font-size: 15px; font-weight: 400; white-space: nowrap;
+  opacity: 0; transition: opacity .8s, transform .6s cubic-bezier(.2, .7, .2, 1);
+}
+.volume.on { opacity: 1; }
+.volume.beside { transform: translateX(-42px); }
+.volume svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 1.400; stroke-linecap: round; stroke-linejoin: round; }
+.wave { animation: wave 1.8s ease-in-out infinite; }
+.wave:nth-of-type(3) { animation-delay: .2s; }
+.wave:nth-of-type(4) { animation-delay: .4s; }
+@keyframes wave { 0%, 100% { opacity: .15; } 45% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .wave { animation: none; } }

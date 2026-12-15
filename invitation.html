@@ -18,13 +18,18 @@
     <link rel="icon" type="image/webp" href="/invitation/seal.webp">
     <link rel="preload" href="/invitation/raleway.woff2" as="font" type="font/woff2" crossorigin>
     <title>Jana &amp; Mohamed · 25 December</title>
-    <link rel="stylesheet" href="/invitation.css">
-    <noscript><style>.envelope,.caption,.sound,.more{display:none}.card,.card .line,.until{opacity:1!important;visibility:visible!important}.swan-img{display:block!important}.names-text{position:static!important;width:auto!important;height:auto!important;clip-path:none!important;font-size:9cqw}body{overflow:auto!important}</style></noscript>
+    <link rel="stylesheet" href="/invitation/invite.css">
+    <noscript><style>.envelope,.caption,.sound,.more,.volume{display:none}.card,.card .line,.until{opacity:1!important;visibility:visible!important}.swan-img{display:block!important}.names-text{position:static!important;width:auto!important;height:auto!important;clip-path:none!important;font-size:9cqw}body{overflow:auto!important}</style></noscript>
 </head>
 <body class="sealed">
     <button class="sound" id="sound" type="button" aria-pressed="false" aria-label="Music" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/><path class="off" d="M4 4l16 17"/></svg>
     </button>
+
+    <p class="volume" id="volume">
+        <span>Turn your volume up</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9.500v5h3.500L11 18.500v-13L6.500 9.500Z"/><path class="wave" d="M14 9.500a3.600 3.600 0 0 1 0 5"/><path class="wave" d="M16.500 7a7.200 7.200 0 0 1 0 10"/><path class="wave" d="M19 4.500a10.700 10.700 0 0 1 0 15"/></svg>
+    </p>
 
     <main>
         <section class="stage" id="stage">
@@ -79,7 +84,7 @@
 
     <canvas class="air" id="air" aria-hidden="true"></canvas>
 
-    <script src="/invitation/letter.js"></script>
+    <script src="/invitation/invite.js"></script>
     <script src="/register-sw.js"></script>
 </body>
 </html>
