@@ -139,20 +139,14 @@ html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .more svg { animation: none; } }
 
 /* ---------- countdown and lake ---------- */
-.until {
-  position: relative; display: flex; flex-direction: column; overflow: hidden; text-align: center;
-  min-height: 100vh; min-height: 100svh; padding-top: max(64px, 9vh);
+.until { position: relative; text-align: center; padding: clamp(48px, 10vh, 110px) 0 0; overflow: hidden; }
+.big {
+  font-size: clamp(120px, 38vw, 260px); line-height: .95; font-weight: 200;
+  font-feature-settings: "lnum", "tnum"; letter-spacing: -.02em; color: var(--ivory);
 }
-.until-title { font-size: clamp(20px, 5.500vw, 30px); font-weight: 300; padding: 0 24px; text-wrap: balance; }
-.until-title.alone { font-size: clamp(38px, 10vw, 76px); font-weight: 200; line-height: 1.150; }
-.clock { display: grid; grid-template-columns: repeat(4, 1fr); width: min(100% - 32px, 620px); margin: clamp(18px, 3.500vh, 34px) auto 0; }
-.clock[hidden] { display: none; }
-.clock p + p { border-left: 1px solid rgba(227, 189, 128, .28); }
-.clock b {
-  display: block; font-size: clamp(46px, 14vw, 92px); font-weight: 200; line-height: 1;
-  font-feature-settings: "lnum", "tnum"; color: var(--ivory);
-}
-.clock span { display: block; margin-top: .6em; font-size: clamp(14px, 3.700vw, 17px); font-weight: 400; color: var(--gold); }
+.big.words { font-size: clamp(40px, 10vw, 84px); line-height: 1.150; letter-spacing: 0; padding: 0 24px; text-wrap: balance; }
+.unit { font-size: clamp(18px, 5vw, 26px); font-weight: 300; margin-top: .4em; }
+.rest { font-size: 16px; font-weight: 300; margin-top: .9em; color: var(--gold); font-feature-settings: "lnum", "tnum"; min-height: 1.500em; }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; padding: clamp(28px, 5vh, 48px) 24px 0; position: relative; z-index: 2; }
 .action {
   display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 26px;
@@ -161,7 +155,7 @@ html { scroll-behavior: smooth; }
   transition: background-color .25s, color .25s;
 }
 .action:hover { background: var(--ivory); color: var(--ink); }
-.lake { display: block; width: 100%; flex: 1 1 380px; height: 380px; min-height: 380px; margin-top: -24px; }
+.lake { display: block; width: 100%; height: clamp(440px, 72vh, 760px); margin-top: -24px; }
 .again {
   position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%);
   min-height: 44px; padding: 0 16px; font-size: 15px; font-weight: 300; color: var(--gold); white-space: nowrap;
