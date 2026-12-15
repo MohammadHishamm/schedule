@@ -35,20 +35,20 @@
         <section class="stage" id="stage">
             <p class="caption caption-top" id="caption-top">A letter for you</p>
 
-            <div class="envelope" id="envelope">
-                <img class="env-back" src="/invitation/env-back.webp" alt="">
-                <img class="env-pocket" src="/invitation/env-pocket.webp" alt="">
-                <div class="env-flap" id="flap">
-                    <img class="face inside" src="/invitation/env-liner.webp" alt="">
-                    <img class="face outside" src="/invitation/env-flap.webp" alt="">
-                </div>
-                <button class="seal" id="seal" type="button" aria-label="Break the seal and open the letter">
-                    <span class="half left"><img src="/invitation/seal.webp" alt=""></span>
-                    <span class="half right"><img src="/invitation/seal.webp" alt=""></span>
-                </button>
+            <!-- Three stacked layers so the card can slide between the back and the pocket -->
+            <div class="envelope back" id="env-back"><img src="/invitation/env-back.webp" alt=""></div>
+            <div class="envelope front" id="env-front">
+                <img src="/invitation/env-pocket.webp" alt="">
+                <span class="wax-mark"></span>
+                <img class="lid-shadow" id="lid-shadow" src="/invitation/env-flap.webp" alt="">
+            </div>
+            <div class="envelope lid" id="env-lid">
+                <div class="flap" id="flap"></div>
+                <button class="seal" id="seal" type="button" aria-label="Open the letter"><img src="/invitation/seal.webp" alt="" draggable="false"></button>
+                <span class="seal seal-back" id="seal-back"><img src="/invitation/seal.webp" alt=""></span>
             </div>
 
-            <p class="caption caption-bottom" id="caption-bottom">Break the seal</p>
+            <p class="caption caption-bottom" id="caption-bottom">Lift the seal to open</p>
 
             <article class="card" id="card">
                 <div class="tilt" id="tilt">
@@ -84,6 +84,7 @@
 
     <canvas class="air" id="air" aria-hidden="true"></canvas>
 
+    <audio id="music" src="/invitation/royal.mp3" preload="auto" loop playsinline></audio>
     <script src="/invitation/invite.js"></script>
     <script src="/register-sw.js"></script>
 </body>

@@ -1,5 +1,5 @@
 /* Engagement invitation: Jana & Mohamed.
-   Envelope -> card -> handwritten names -> living swans -> moonlit lake.
+   Envelope (tap, or pull the seal) -> card -> handwritten names -> living swans -> moonlit lake.
    No dependencies. Add ?to=Sara to the link to address the letter to a guest. */
 (() => {
   'use strict';
@@ -19,7 +19,8 @@
     return a.finished.catch(() => {});
   };
 
-  const stage = $('stage'), card = $('card'), tilt = $('tilt'), envelope = $('envelope'), flap = $('flap'), seal = $('seal');
+  const stage = $('stage'), card = $('card'), tilt = $('tilt'), seal = $('seal');
+  const back = $('env-back'), front = $('env-front'), lid = $('env-lid');
 
   const guest = (new URLSearchParams(location.search).get('to') || '').trim().slice(0, 40);
   if (guest) $('caption-top').textContent = `A letter for ${guest}`;
@@ -272,7 +273,7 @@
       if (st.kissing || st.enter < 1) return; st.kissing = true;
       await tween('kiss', 1, 1300, io);
       const r = cv.getBoundingClientRect(), x = r.left + r.width * (.45 + .478) / 1.9, y = r.top + r.height * .735;
-      air.burst(x, y, 22); sound.chime();
+      air.burst(x, y, 22);
       await wait(900); await tween('kiss', 0, 1700, io); st.kissing = false;
     };
     return {
@@ -354,80 +355,39 @@
     return { start };
   })();
 
-  /* ------------------------------------------------------------------ sound: Pachelbel's Canon on a small harp */
+  /* ------------------------------------------------------------------ sound */
+  // Music is a plain <audio> element, which iPhones keep playing with the silent switch on.
+  // Paper and wax sounds are synthesised; if those are blocked, nothing else depends on them.
   const sound = (() => {
-    const btn = $('sound'); let ac, master, wet, timer = 0, next = 0, bar = 0, on = false;
-    const hz = (n) => 440 * 2 ** ((n - 69) / 12);
-    const CHORDS = [[38, 50, 57, 66], [45, 52, 57, 64], [35, 47, 54, 62], [42, 49, 54, 61], [43, 50, 55, 59], [38, 50, 54, 57], [43, 50, 55, 59], [45, 52, 57, 61]];
-    const A = [78, 76, 74, 73, 71, 69, 71, 73], B = [74, 73, 71, 69, 67, 66, 67, 64];
-    const C = [[74, 78], [81, 79], [78, 74], [78, 76], [74, 71], [74, 81], [79, 83], [81, 79]];
-    const BEAT = .98;
-    // iPhones mute Web Audio when the silent switch is on, but not media playback.
-    // Newer iOS lets the page ask for that; older iOS needs a silent <audio> loop alongside.
-    const loop = (() => {
-      const n = 8000, v = new DataView(new ArrayBuffer(44 + n)), txt = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
-      txt(0, 'RIFF'); v.setUint32(4, 36 + n, true); txt(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-      v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); txt(36, 'data'); v.setUint32(40, n, true);
-      for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
-      const a = document.createElement('audio'); a.loop = true; a.preload = 'auto'; a.setAttribute('playsinline', ''); a.setAttribute('x-webkit-airplay', 'deny');
-      a.src = URL.createObjectURL(new Blob([v.buffer], { type: 'audio/wav' })); return a;
-    })();
-    const media = (play) => {
-      try { if (navigator.audioSession) navigator.audioSession.type = play ? 'playback' : 'auto'; } catch (e) { /* unsupported */ }
-      if (play) loop.play().catch(() => {}); else loop.pause();
-    };
-    const init = () => {
-      const X = window.AudioContext || window.webkitAudioContext; if (!X) return false;
-      ac = new X(); master = ac.createGain(); master.gain.value = 0; master.connect(ac.destination);
-      const n = ac.sampleRate * 3 | 0, ir = ac.createBuffer(2, n, ac.sampleRate);
-      for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3.4; }
-      const rv = ac.createConvolver(); rv.buffer = ir; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
-      wet = ac.createGain(); wet.gain.value = .5; wet.connect(rv); rv.connect(lp); lp.connect(master);
-      return true;
-    };
-    const pluck = (note, t, v, len = 2.6) => {
-      const g = ac.createGain(); g.connect(master); g.connect(wet);
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + len);
-      [[1, 1, 1], [2, .32, .55], [3, .12, .3], [4, .05, .2]].forEach(([m, a, d]) => {
-        const o = ac.createOscillator(), q = ac.createGain(); o.frequency.value = hz(note) * m;
-        q.gain.setValueAtTime(a, t); q.gain.exponentialRampToValueAtTime(.0001, t + len * d + .05);
-        o.connect(q); q.connect(g); o.start(t); o.stop(t + len + .1);
-      });
-    };
-    const schedule = () => {
-      while (next < ac.currentTime + 1.2) {
-        const i = bar % 8, verse = Math.floor(bar / 8) % 5, h = () => Math.random() * .014;
-        CHORDS[i].forEach((n, k) => pluck(n, next + k * BEAT / 2 + h(), k ? .075 : .12, k ? 2.4 : 3.6));
-        if (verse === 1 || verse === 4) pluck(A[i], next + h(), .15, 3);
-        if (verse === 2) { pluck(B[i], next + h(), .15, 3); pluck(A[i], next + h(), .07, 3); }
-        if (verse === 3) C[i].forEach((n, k) => pluck(n, next + k * BEAT + h(), .13, 2.4));
-        next += BEAT * 2; bar++;
-      }
-    };
-    const hint = $('volume'); let hintTimer = 0;
+    const btn = $('sound'), music = $('music'), hint = $('volume'); let ac, on = false, hintTimer = 0;
     const remind = (ms) => { hint.classList.add('on'); clearTimeout(hintTimer); if (ms) hintTimer = setTimeout(() => hint.classList.remove('on'), ms); };
+    const show = () => { btn.hidden = false; btn.setAttribute('aria-pressed', String(on)); };
     const play = () => {
-      media(true); if (!ac && !init()) return; ac.resume(); on = true; btn.hidden = false; btn.setAttribute('aria-pressed', 'true'); hint.classList.add('beside'); remind(8000);
-      master.gain.cancelScheduledValues(ac.currentTime); master.gain.setTargetAtTime(.5, ac.currentTime, .4);
-      next = Math.max(next, ac.currentTime + (bar ? .1 : 1.3)); clearInterval(timer); timer = setInterval(schedule, 300); schedule();
+      if (on) return; on = true;
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* unsupported */ }
+      const X = window.AudioContext || window.webkitAudioContext;
+      try { ac = ac || new X(); ac.resume(); } catch (e) { ac = null; }
+      music.play().catch(() => { on = false; show(); });
+      hint.classList.add('beside'); remind(8000); show();
     };
-    const stop = () => { on = false; hint.classList.remove('on'); btn.setAttribute('aria-pressed', 'false'); clearInterval(timer); if (ac) master.gain.setTargetAtTime(0, ac.currentTime, .25); setTimeout(() => { if (!on) media(false); }, 1200); };
+    const stop = () => { on = false; music.pause(); hint.classList.remove('on'); show(); };
     btn.addEventListener('click', () => (on ? stop() : play()));
-    document.addEventListener('visibilitychange', () => {
-      if (!ac || !on) return;
-      if (document.hidden) { clearInterval(timer); ac.suspend(); loop.pause(); } else { media(true); ac.resume(); clearInterval(timer); timer = setInterval(schedule, 300); }
-    });
-    const noise = (t, len, freq, v, type = 'bandpass') => {
-      const n = ac.sampleRate * len | 0, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
-      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * Math.min(1, i / n * 1.02)) ** .6 * (1 - i / n);
-      const s = ac.createBufferSource(); s.buffer = b; const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = .8;
-      const g = ac.createGain(); g.gain.value = v; s.connect(f); f.connect(g); g.connect(master); s.start(t);
+    document.addEventListener('visibilitychange', () => { if (on) { if (document.hidden) music.pause(); else music.play().catch(() => {}); } });
+    const noise = (len, freq, v, type, attack = .3) => {
+      if (!on || !ac || ac.state !== 'running') return;
+      const n = ac.sampleRate * len | 0, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); let g0 = 1;
+      for (let i = 0; i < n; i++) {
+        const t = i / n; if (i % 420 === 0) g0 = .45 + Math.random() * .55;          // uneven, like fibres rubbing
+        d[i] = (Math.random() * 2 - 1) * Math.min(1, t / attack) * (1 - t) ** 1.4 * g0;
+      }
+      const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+      s.buffer = b; f.type = type; f.frequency.value = freq; f.Q.value = .7; g.gain.value = v;
+      s.connect(f); f.connect(g); g.connect(ac.destination); s.start();
     };
     return {
       play, remind,
-      crack: () => { if (on) { const t = ac.currentTime; noise(t, .05, 2400, 1.1); noise(t + .045, .09, 900, 1.2); } },
-      paper: (len = .8) => { if (on) noise(ac.currentTime, len, 3800, .16, 'highpass'); },
-      chime: () => { if (on) [86, 90, 93, 98].forEach((n, i) => pluck(n, ac.currentTime + i * .09, .05, 2.6)); },
+      release: () => { noise(.16, 620, .5, 'bandpass', .04); noise(.3, 3200, .10, 'highpass', .1); },
+      paper: (len = .8) => noise(len, 3400, .10, 'highpass'),
     };
   })();
 
@@ -455,46 +415,114 @@
     [{ opacity: 0, transform: 'translateY(10px)', filter: 'blur(5px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
     { duration: 1400, delay, easing: 'cubic-bezier(.2,.7,.2,1)' });
 
-  let opened = false;
-  const open = async () => {
-    if (opened) return; opened = true; seal.disabled = true;
+  let opened = false, ready = false, queued = false, tucked = '', rest = 0, k = 1, EH = 0;
+  // The flap: narrow strips hinged in a chain. Opening progress p runs 0 (sealed) to 1 (lying open).
+  // The tip leads and the fold follows, and the wax rides on the stiff end, in one piece.
+  const flap = (() => {
+    const N = 16, BENDS = 9, strips = []; let parent = $('flap'), p = 0;
+    for (let i = 0; i < N; i++) {
+      const s = document.createElement('div'); s.className = 'strip';
+      for (const side of ['outside', 'inside']) {
+        const f = document.createElement('div'); f.className = `face ${side}`; s.append(f);
+      }
+      parent.append(s); strips.push(s); parent = s;
+    }
+    const last = strips[N - 1], sealBack = $('seal-back');
+    seal.style.transform = 'translateZ(3px)'; sealBack.style.transform = 'translateZ(2px) rotateY(180deg)'; last.append(seal, sealBack);
+    const layout = () => {                                // whole-pixel strips, so the gilt edge stays a clean line
+      const w = lid.offsetWidth, h = Math.round(w * .828 / N);
+      strips.forEach((s, i) => {
+        s.style.height = `${h}px`; s.style.top = i ? `${h}px` : 0;
+        for (const f of [s.children[0], s.children[1]]) { f.style.backgroundSize = `${w}px ${h * N}px`; f.style.backgroundPosition = `0 ${-i * h}px`; }
+      });
+      for (const el of [seal, sealBack]) el.style.top = `${w * .588 - (N - 1) * h}px`;
+    };
+    layout(); addEventListener('resize', () => { if (!opened) layout(); });
+    const shadow = $('lid-shadow');
+    const set = (v) => {
+      p = v;
+      const tip = 180 * p, bend = 55 * Math.sin(Math.PI * clamp(p)), each = bend / BENDS; let a = tip - bend;
+      strips.forEach((s, i) => {
+        const r = i === 0 ? a : i <= BENDS ? each : 0; if (i) a += r;
+        s.style.transform = `rotateX(${r.toFixed(3)}deg)`;
+        const c = Math.cos(a * Math.PI / 180);            // light falls from the front
+        s.children[0].style.filter = `brightness(${(.80 + .20 * Math.max(0, c)).toFixed(3)})`;
+        s.children[1].style.filter = `brightness(${(.62 + .38 * Math.max(0, -c)).toFixed(3)})`;
+      });
+      shadow.style.opacity = (.34 * clamp(1 - p * 2.1)).toFixed(3);
+      shadow.style.transform = `translateY(${1.2 + p * 16}%) scale(${1 + p * .16})`;
+      lid.classList.toggle('behind', p > .55);
+      if (!opened && ready) for (const c of ['caption-top', 'caption-bottom']) $(c).style.opacity = clamp(1 - p * 9);
+    };
+    const to = (target, ms, ease) => new Promise((done) => {
+      const from = p; let t0 = 0; if (calm) ms = 1;
+      const f = (n) => { t0 = t0 || n; const t = clamp((n - t0) / ms); set(from + (target - from) * ease(t)); if (t < 1) requestAnimationFrame(f); else done(); };
+      requestAnimationFrame(f);
+    });
+    set(0);
+    return { set, to, get p() { return p; } };
+  })();
+  const easeOut = (t) => 1 - (1 - t) ** 3, easeInOut = (t) => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+
+  const tuck = () => {                                    // slide the card into the pocket, sized to fit
+    const EW = back.offsetWidth, CW = card.offsetWidth, CH = card.offsetHeight; EH = back.offsetHeight;
+    k = EW * .84 / CW; rest = EH / 2 - CH * k / 2 - EH * .025;
+    tucked = `translateY(${rest}px) scale(${k})`; card.style.transform = tucked; card.style.visibility = 'visible';
+  };
+  addEventListener('resize', () => { if (ready && !opened) tuck(); });
+
+  // Pull the seal with a finger or mouse; the flap follows. A tap opens it on its own.
+  const pull = { on: false, y: 0, moved: 0, free: false };
+  seal.addEventListener('pointerdown', (e) => {
+    if (opened || !ready || e.button) return;
+    Object.assign(pull, { on: true, id: e.pointerId, y: e.clientY, moved: 0, free: false });
+  });
+  addEventListener('pointermove', (e) => {
+    if (!pull.on || e.pointerId !== pull.id) return;
+    const d = pull.y - e.clientY; pull.moved = Math.max(pull.moved, Math.abs(d));
+    const reach = EH * .95, grip = 20;                    // the wax holds for the first few pixels, then lets go
+    if (!pull.free && d > grip) { pull.free = true; sound.release(); }
+    flap.set(clamp(pull.free ? .03 + (d - grip) / reach : Math.max(0, d) / grip * .012, 0, .96));
+  });
+  const letGo = (e) => {
+    if (!pull.on || e.pointerId !== pull.id) return; pull.on = false;
+    if (e.type === 'pointercancel' || (pull.moved > 8 && flap.p < .16)) { flap.to(0, 420, easeOut); return; }
+    open(pull.moved > 8);
+  };
+  addEventListener('pointerup', letGo); addEventListener('pointercancel', letGo);
+  seal.addEventListener('touchend', () => { if (opened) sound.play(); });       // iOS only unlocks audio here after a drag
+  seal.addEventListener('click', () => {                   // keyboard, assistive tech, or a tap before the envelope lands
+    if (pull.moved > 8) { pull.moved = 0; return; }
+    if (ready) open(false); else { queued = true; sound.play(); }
+  });
+
+  const open = async (pulled) => {
+    if (opened || !ready) return; opened = true; seal.style.pointerEvents = 'none';
     sound.play();
-    await assets;
-    const EW = envelope.offsetWidth, EH = envelope.offsetHeight, CW = card.offsetWidth, CH = card.offsetHeight;
-    const k = EW * .84 / CW, rest = EH / 2 - CH * k / 2 - EH * .025;           // card tucked inside the pocket
-    const inside = `translateY(${rest}px) scale(${k})`;
+    for (const c of ['caption-top', 'caption-bottom']) animate($(c), [{ opacity: $(c).style.opacity || 1 }, { opacity: 0 }], { duration: 500 });
 
-    // 1. the wax breaks
-    for (const c of ['caption-top', 'caption-bottom']) animate($(c), [{ opacity: 1 }, { opacity: 0 }], { duration: 500 });
-    const [l, r] = seal.querySelectorAll('.half');
-    sound.crack();
-    const b = seal.getBoundingClientRect(); air.spark(b.left + b.width / 2, b.top + b.height / 2, 30, 130, 1);
-    await Promise.all([[l, -1], [r, 1]].map(([el, s]) => animate(el, [{ transform: 'none' }, { transform: `translateX(${s * 3.5}%) rotate(${s * 3}deg)` }], { duration: 190, easing: 'cubic-bezier(.1,.9,.2,1)' })));
-    await wait(320);
-    [[l, -1], [r, 1]].forEach(([el, s]) => animate(el, [
-      { transform: `translateX(${s * 3.5}%) rotate(${s * 3}deg)`, opacity: 1, easing: 'cubic-bezier(.5,0,.9,.6)' },
-      { opacity: 1, offset: .6 },
-      { transform: `translate(${s * 46}%, 230%) rotate(${s * 64}deg)`, opacity: 0 }], { duration: 1000 }));
-    await wait(330);
-
-    // 2. the flap lifts, then passes behind the card
-    card.style.transform = inside; card.style.visibility = 'visible';
-    animate(card, [{ transform: inside }, { transform: inside }], { duration: 1 });
-    stageDepth(true);
-    sound.paper(1);
-    await animate(flap, [{ transform: 'translateZ(4px) rotateX(0deg)' }, { transform: 'translateZ(0px) rotateX(180deg)' }], { duration: 1250, easing: 'cubic-bezier(.55,.05,.25,1)' });
+    // 1. the wax grips, gives way, and lifts off whole with the flap
+    if (!pulled) {
+      await flap.to(.016, 420, easeOut); await wait(90);
+      sound.release(); await flap.to(.075, 260, easeOut); await wait(60);
+    }
+    // 2. the flap folds open and settles
+    sound.paper(1.1);
+    await Promise.all([flap.to(1, 2100 * (1 - flap.p * .6), (t) => (1 - Math.cos(Math.PI * t)) / 2), assets]);
+    await flap.to(.972, 130, easeOut); await flap.to(1, 190, easeInOut);
+    const inside = tucked;
 
     // 3. the card rises out of the pocket
     sound.paper(1.2);
     const up = rest - EH * .80, rose = `translateY(${up}px) scale(${k})`;
     await animate(card, [{ transform: inside }, { transform: rose }], { duration: 1500, easing: 'cubic-bezier(.45,.05,.25,1)' });
-    stageDepth(false);
 
     // 4. the envelope falls away while the card comes to you
-    animate(envelope, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(70vh) rotate(-5deg) scale(.92)', opacity: 0 }], { duration: 1300, easing: 'cubic-bezier(.5,0,.8,.5)' });
+    card.style.zIndex = 5;
+    for (const el of [back, front, lid]) animate(el, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(70vh) rotate(-5deg) scale(.92)', opacity: 0 }], { duration: 1300, easing: 'cubic-bezier(.5,0,.8,.5)' });
     swans.glow();
     await animate(card, [{ transform: rose }, { transform: 'none' }], { duration: 1700, easing: 'cubic-bezier(.35,0,.15,1)' });
-    envelope.remove(); document.querySelectorAll('.caption').forEach((c) => c.remove());
+    for (const el of [back, front, lid]) el.remove(); document.querySelectorAll('.caption').forEach((c) => c.remove());
     card.style.transform = 'none'; card.getAnimations().forEach((a) => a.cancel());
     document.body.classList.remove('sealed'); count.start(); lake.start();
 
@@ -510,25 +538,11 @@
     await wait(700); swans.kiss();
     await wait(1600); $('more').style.visibility = 'visible'; animate($('more'), [{ opacity: 0 }, { opacity: 1 }], { duration: 1200 });
   };
-  // While inside the envelope the card is drawn between the back and the pocket.
-  const pocket = document.querySelector('.env-pocket');
-  const stageDepth = (tucked) => {
-    if (tucked) {                                         // lift the pocket into its own layer above the card
-      const wrap = envelope.cloneNode(false); wrap.id = 'front'; wrap.className = 'envelope front'; wrap.style.cssText = 'opacity:1;z-index:3;pointer-events:none';
-      wrap.append(pocket, flap, seal); stage.append(wrap);
-      setTimeout(() => envelope.append(flap), calm ? 0 : 560); // past vertical: flap now sits behind the card
-    } else {
-      const f = $('front'); if (!f) return;
-      animate(f, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(70vh) rotate(-5deg) scale(.92)', opacity: 0 }], { duration: 1300, easing: 'cubic-bezier(.5,0,.8,.5)' }).then(() => f.remove());
-    }
-  };
-
   const assets = Promise.all([
     names.load().catch(() => { const t = document.querySelector('.names-text'); t.className = ''; t.style.cssText = 'color:var(--ink);font-size:9cqw'; $('names').remove(); }),
     swans.load().then(swans.start).catch(swans.fallback),
   ]);
 
-  seal.addEventListener('click', open);
   $('touch').addEventListener('click', () => swans.kiss());
   $('again').addEventListener('click', () => { scrollTo(0, 0); location.reload(); });
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
@@ -537,9 +551,13 @@
   // The envelope settles onto the table
   const arrive = () => {
     setTimeout(() => { if (!opened) sound.remind(); }, calm ? 0 : 1200);
-    animate(envelope, [{ opacity: 0, transform: 'translateY(-46px) rotate(-3deg) scale(1.05)' }, { opacity: 1, transform: 'none' }], { duration: 1700, easing: 'cubic-bezier(.16,.8,.2,1)' });
-    animate($('caption-top'), [{ opacity: 0 }, { opacity: 1 }], { duration: 1200, delay: 900 });
-    animate($('caption-bottom'), [{ opacity: 0 }, { opacity: 1 }], { duration: 1200, delay: 1500 });
+    const layers = [back, front, lid].map((el) => animate(el, [{ opacity: 0, transform: 'translateY(-46px) rotate(-3deg) scale(1.05)' }, { opacity: 1, transform: 'none' }], { duration: 1700, easing: 'cubic-bezier(.16,.8,.2,1)' }));
+    Promise.all(layers).then(() => {
+      for (const el of [back, front, lid]) { el.style.opacity = 1; el.getAnimations().forEach((a) => a.cancel()); }
+      tuck(); ready = true; if (queued) open(false);
+    });
+    animate($('caption-top'), [{ opacity: 0 }, { opacity: 1 }], { duration: 900, delay: 700 }).then(() => { if (!opened) { $('caption-top').style.opacity = clamp(1 - flap.p * 9); $('caption-top').getAnimations().forEach((a) => a.cancel()); } });
+    animate($('caption-bottom'), [{ opacity: 0 }, { opacity: 1 }], { duration: 900, delay: 1300 }).then(() => { if (!opened) { $('caption-bottom').style.opacity = clamp(1 - flap.p * 9); $('caption-bottom').getAnimations().forEach((a) => a.cancel()); } });
   };
-  Promise.all([...envelope.querySelectorAll('img')].map((i) => i.decode().catch(() => {}))).then(arrive);
+  Promise.all([...document.querySelectorAll('.envelope img')].map((i) => i.decode().catch(() => {}))).then(arrive);
 })();

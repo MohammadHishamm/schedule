@@ -1,4 +1,4 @@
-const CACHE = 'daily-schedule-pwa-v5';
+const CACHE = 'daily-schedule-pwa-v6';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -56,6 +56,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.endsWith('.mp3')) return; // Safari streams audio in ranges; let the network handle it
 
   // Pages and the invitation's code: newest version first, cache only when offline.
   if (request.mode === 'navigate' || /^\/invitation\/.+\.(js|css)$/.test(url.pathname)) {
