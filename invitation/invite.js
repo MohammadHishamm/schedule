@@ -401,19 +401,20 @@
 
   /* ------------------------------------------------------------------ countdown */
   const count = (() => {
-    const big = $('big'), unit = $('unit'), rest = $('rest');
-    const s = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-    const set = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+    const title = $('until-title'), clock = $('clock'), cells = ['t-d', 't-h', 't-m', 't-s'].map($);
     const tick = () => {
       const ms = EVENT - Date.now();
       if (ms <= 0) {
-        big.classList.add('words'); const same = new Date().toDateString() === EVENT.toDateString();
-        set(big, same ? 'Tonight, we celebrate' : 'Thank you for celebrating with us'); set(unit, ''); set(rest, ''); return;
+        const same = new Date().toDateString() === EVENT.toDateString();
+        clock.hidden = true; title.classList.add('alone');
+        title.textContent = same ? 'Tonight, we celebrate' : 'Thank you for celebrating with us'; return;
       }
-      const t = Math.floor(ms / 1000), d = Math.floor(t / 86400), h = Math.floor(t / 3600) % 24, m = Math.floor(t / 60) % 60, q = t % 60;
-      if (d) { set(big, String(d)); set(unit, d === 1 ? 'day until we celebrate' : 'days until we celebrate'); set(rest, `${s(h, 'hour')}, ${s(m, 'minute')}, ${s(q, 'second')}`); }
-      else if (h) { set(big, String(h)); set(unit, h === 1 ? 'hour until we celebrate' : 'hours until we celebrate'); set(rest, `${s(m, 'minute')}, ${s(q, 'second')}`); }
-      else { set(big, String(m || q)); set(unit, `${m ? (m === 1 ? 'minute' : 'minutes') : (q === 1 ? 'second' : 'seconds')} until we celebrate`); set(rest, m ? s(q, 'second') : ''); }
+      const t = Math.floor(ms / 1000), v = [Math.floor(t / 86400), Math.floor(t / 3600) % 24, Math.floor(t / 60) % 60, t % 60];
+      ['day', 'hour', 'minute', 'second'].forEach((w, i) => {
+        const n = String(v[i]), label = v[i] === 1 ? w : `${w}s`, el = cells[i];
+        if (el.textContent !== n) el.textContent = n;
+        if (el.nextElementSibling.textContent !== label) el.nextElementSibling.textContent = label;
+      });
     };
     return { start: () => { tick(); setInterval(tick, 1000); } };
   })();
