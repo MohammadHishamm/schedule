@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "routes": [
+    { "src": "^/(?:index(?:\\.html)?|notes(?:\\.html)?)?$", "dest": "/invitation.html" },
+    { "handle": "filesystem" }
+  ]
+}

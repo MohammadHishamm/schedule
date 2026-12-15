@@ -1,4 +1,4 @@
-const CACHE = 'daily-schedule-pwa-v1';
+const CACHE = 'daily-schedule-pwa-v2';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -8,7 +8,25 @@ const PRECACHE_URLS = [
   '/notes.js',
   '/manifest.json',
   '/icons/icon-192.png',
-  '/icons/icon-512.png'
+  '/icons/icon-512.png',
+  '/invitation.html',
+  '/invitation.css',
+  '/invitation.js',
+  '/invitation/raleway.woff2',
+  '/invitation/card.webp',
+  '/invitation/swan-l.webp',
+  '/invitation/swan-r.webp',
+  '/invitation/swans-pair.webp',
+  '/invitation/names.webp',
+  '/invitation/env-back.webp',
+  '/invitation/env-pocket.webp',
+  '/invitation/env-flap.webp',
+  '/invitation/env-liner.webp',
+  '/invitation/seal.webp',
+  '/invitation/feather-1.webp',
+  '/invitation/feather-2.webp',
+  '/invitation/leather.webp',
+  '/invitation/engagement.ics'
 ];
 
 self.addEventListener('install', (event) => {
