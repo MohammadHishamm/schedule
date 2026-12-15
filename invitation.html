@@ -40,18 +40,18 @@
             <div class="envelope front" id="env-front">
                 <img src="/invitation/env-pocket.webp" alt="">
                 <span class="wax-mark"></span>
-                <img class="lid-shadow" id="lid-shadow" src="/invitation/env-flap.webp" alt="">
+                <img class="lid-shadow" id="lid-shadow" src="/invitation/flap-shadow.webp" alt="">
             </div>
             <div class="envelope lid" id="env-lid">
-                <div class="flap" id="flap"></div>
-                <button class="seal" id="seal" type="button" aria-label="Open the letter"><img src="/invitation/seal.webp" alt="" draggable="false"></button>
-                <span class="seal seal-back" id="seal-back"><img src="/invitation/seal.webp" alt=""></span>
+                <canvas class="flap" id="flap" aria-hidden="true"></canvas>
+                <button class="seal" id="seal" type="button" aria-label="Open the letter"></button>
             </div>
 
             <p class="caption caption-bottom" id="caption-bottom">Lift the seal to open</p>
 
             <article class="card" id="card">
                 <div class="tilt" id="tilt">
+                    <img class="card-shadow" src="/invitation/card-shadow.webp" alt="">
                     <img class="paper" src="/invitation/card.webp" alt="">
                     <img class="swan-img" src="/invitation/swans-pair.webp" alt="">
                     <canvas class="swans" id="swans" aria-hidden="true"></canvas>
@@ -84,7 +84,7 @@
 
     <canvas class="air" id="air" aria-hidden="true"></canvas>
 
-    <audio id="music" src="/invitation/royal.mp3" preload="auto" loop playsinline></audio>
+    <audio id="music" src="/invitation/royal.mp3" preload="none" loop playsinline></audio>
     <script src="/invitation/invite.js"></script>
     <script src="/register-sw.js"></script>
 </body>

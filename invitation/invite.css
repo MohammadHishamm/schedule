@@ -67,37 +67,22 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .envelope > img { position: absolute; left: 0; top: 0; width: 100%; }
 .back { z-index: 1; }
 .front { z-index: 3; }
-.lid { z-index: 4; perspective: calc(var(--ew) * 3.200); perspective-origin: 50% 46%; pointer-events: none; }
+.lid { z-index: 4; pointer-events: none; }
 .lid.behind { z-index: 1; }
-.back::after {
-  content: ""; position: absolute; inset: 6% 2% -5%; z-index: -1;
-  background: rgba(0, 0, 0, .75); filter: blur(34px); border-radius: 30px;
-}
-.lid-shadow { filter: brightness(0) blur(7px); opacity: .34; transform: translateY(1.200%); transform-origin: 50% 0; }
+.back > img { border-radius: 14px; box-shadow: 0 26px 60px rgba(0, 0, 0, .6), 0 8px 18px rgba(0, 0, 0, .35); }
+.envelope > .lid-shadow { left: -8%; width: 116%; top: 0; margin-top: -8%; transform: translateY(1.200%); transform-origin: 50% 8%; will-change: transform, opacity; }
 /* faint ring the warm wax leaves on the paper */
 .wax-mark {
   position: absolute; left: 34%; top: 47%; width: 32%; aspect-ratio: 1; border-radius: 50%;
   background: radial-gradient(closest-side, rgba(122, 60, 40, .07) 60%, rgba(122, 40, 34, .13) 88%, rgba(122, 40, 34, 0) 100%);
 }
-/* The flap is a chain of strips, each hinged to the one above, so it bends like paper */
-.flap, .strip { position: absolute; left: 0; width: 100%; transform-style: preserve-3d; transform-origin: 50% 0; }
-.flap { top: 0; height: 60%; }
-.flap > .strip { top: 0; }
-.face { position: absolute; inset: 0 0 -1px; background-repeat: no-repeat; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.outside { background-image: url("/invitation/env-flap.webp"); }
-.inside { background-image: url("/invitation/env-liner.webp"); transform: rotateY(180deg); }
-
+/* The flap and wax are drawn on one canvas: see "flap" in invite.js */
+.flap { position: absolute; left: -25%; top: -80%; width: 150%; height: 158%; }
 .seal {
-  position: absolute; left: 28.500%; width: 43%; aspect-ratio: 1; border-radius: 50%;
-  backface-visibility: hidden; -webkit-backface-visibility: hidden; pointer-events: auto;
+  position: absolute; left: 28.500%; top: 42.600%; width: 43%; aspect-ratio: 1; border-radius: 50%; pointer-events: auto;
   touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .seal:active { cursor: grabbing; }
-.seal img { width: 100%; height: 100%; filter: drop-shadow(0 5px 6px rgba(50, 14, 8, .5)); transition: transform .3s cubic-bezier(.2, .8, .2, 1); pointer-events: none; }
-.seal-back { pointer-events: none; }
-.seal-back img { filter: brightness(.42) blur(1px); }
-@media (hover: hover) { .seal:hover img { transform: scale(1.025); } }
-.seal:active img { transform: scale(.975); }
 
 /* ---------- card ---------- */
 .card {
@@ -108,7 +93,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   visibility: hidden; will-change: transform;
 }
 .tilt { position: absolute; inset: 0; transform-style: flat; }
-.paper { width: 100%; height: 100%; filter: drop-shadow(0 18px 26px rgba(0, 0, 0, .5)); }
+.paper { width: 100%; height: 100%; position: relative; }
+.card-shadow { position: absolute; left: -12%; width: 124%; top: -5.500%; }
 .swans { position: absolute; left: -45%; top: 0; width: 190%; height: 100%; pointer-events: none; }
 .swan-img { position: absolute; display: none; left: 14.306%; top: 67.190%; width: 74.504%; }
 .names-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); color: var(--ink); }

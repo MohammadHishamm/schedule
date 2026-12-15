@@ -1,4 +1,4 @@
-const CACHE = 'daily-schedule-pwa-v6';
+const CACHE = 'daily-schedule-pwa-v7';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -23,6 +23,8 @@ const PRECACHE_URLS = [
   '/invitation/env-flap.webp',
   '/invitation/env-liner.webp',
   '/invitation/seal.webp',
+  '/invitation/flap-shadow.webp',
+  '/invitation/card-shadow.webp',
   '/invitation/feather-1.webp',
   '/invitation/feather-2.webp',
   '/invitation/leather.webp',

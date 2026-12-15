@@ -11,6 +11,7 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, calm ? Math.min(ms, 60) : ms));
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
   const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+  const pause = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 400 }) : setTimeout(r, 60)));
   const image = (name) => new Promise((ok, no) => {
     const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = ART + name;
   });
@@ -43,7 +44,7 @@
     let W = 0, H = 0, D = 1, feathers = [], dust = [], sprites = [], running = false, last = 0;
     const R = (a, b) => a + Math.random() * (b - a);
     const size = () => {
-      D = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+      D = Math.min(devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 1.5 : 2); W = innerWidth; H = innerHeight;
       cv.width = W * D; cv.height = H * D;
     };
     const mote = document.createElement('canvas'); mote.width = mote.height = 32;
@@ -117,10 +118,12 @@
       const t = document.createElement('canvas'); t.width = w; t.height = h;
       const c = t.getContext('2d', { willReadFrequently: true }); c.drawImage(im, 0, 0);
       px = c.getImageData(0, 0, w, h).data; out = g.createImageData(w, h);
-      const list = []; for (let i = 0; i < w * h; i++) if (px[i * 4 + 2] > 6) list.push(i);
-      const time = (i) => (px[i * 4] << 8 | px[i * 4 + 1]) / 65535;
-      list.sort((a, b) => time(a) - time(b));
-      N = list.length; idx = Uint32Array.from(list); tm = Float32Array.from(list, time); ink = Uint8Array.from(list, (i) => px[i * 4 + 2]);
+      const keys = new Float64Array(w * h); let n = 0;     // time and position packed in one number: sorts natively, fast
+      for (let i = 0, o = 0; i < w * h; i++, o += 4) if (px[o + 2] > 6) keys[n++] = (px[o] << 8 | px[o + 1]) * 1048576 + i;
+      const list = keys.subarray(0, n).sort();
+      N = n; idx = new Uint32Array(n); tm = new Float32Array(n); ink = new Uint8Array(n);
+      for (let k = 0; k < n; k++) { const i = list[k] % 1048576; idx[k] = i; tm[k] = Math.floor(list[k] / 1048576) / 65535; ink[k] = px[i * 4 + 2]; }
+      px = null;
     };
     const WET = .085;
     const paint = (from, p) => {            // colour the window of still-wet ink, gold drying to brown
@@ -222,7 +225,11 @@
       gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true });
       if (!gl) throw new Error('no webgl');
       const ims = await Promise.all(['swan-l.webp', 'swan-r.webp', 'card.webp'].map(image));
-      body = program(gl, VS, FS); glint = program(gl, GV, GF); tex = ims.map((i) => texture(gl, i));
+      await pause(); body = program(gl, VS, FS); await pause(); glint = program(gl, GV, GF);
+      for (const i of ims) {                               // decoded off the main thread where the browser can
+        await pause(); const bmp = window.createImageBitmap ? await createImageBitmap(i, { premultiplyAlpha: 'premultiply' }).catch(() => i) : i;
+        await pause(); tex.push(texture(gl, bmp)); if (bmp.close) bmp.close();
+      }
       const nx = 48, ny = 28, a = [];
       for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
         const l = x / nx, r = (x + 1) / nx, t = y / ny, b = (y + 1) / ny; a.push(l, t, r, t, l, b, l, b, r, t, r, b);
@@ -231,6 +238,7 @@
       quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1]), gl.STATIC_DRAW);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       ready = true; size(); addEventListener('resize', size);
+      for (const pr of [glint, body]) { gl.useProgram(pr.p); gl.drawArrays(gl.TRIANGLES, 0, 0); }
       cv.addEventListener('webglcontextlost', () => { ready = false; fallback(); });
     };
     const size = () => {
@@ -277,8 +285,8 @@
       await wait(900); await tween('kiss', 0, 1700, io); st.kissing = false;
     };
     return {
-      load, fallback, kiss, start: () => { requestAnimationFrame(draw); },
-      glow: () => tween('glow', 1, 1800, io),
+      load, fallback, kiss,
+      glow: () => { requestAnimationFrame(draw); return tween('glow', 1, 1800, io); },
       enter: () => tween('enter', 1, 4200, outC), settle: () => { live = true; },
     };
   })();
@@ -416,41 +424,78 @@
     { duration: 1400, delay, easing: 'cubic-bezier(.2,.7,.2,1)' });
 
   let opened = false, ready = false, queued = false, tucked = '', rest = 0, k = 1, EH = 0;
-  // The flap: narrow strips hinged in a chain. Opening progress p runs 0 (sealed) to 1 (lying open).
-  // The tip leads and the fold follows, and the wax rides on the stiff end, in one piece.
+  // The flap and its wax, drawn on one small canvas. The paper is a chain of narrow strips hinged
+  // edge to edge; each is projected in perspective. Nothing is redrawn while it lies still.
+  // Progress p runs from 0 (sealed) to 1 (lying open); the tip leads and the fold follows.
   const flap = (() => {
-    const N = 16, BENDS = 9, strips = []; let parent = $('flap'), p = 0;
-    for (let i = 0; i < N; i++) {
-      const s = document.createElement('div'); s.className = 'strip';
-      for (const side of ['outside', 'inside']) {
-        const f = document.createElement('div'); f.className = `face ${side}`; s.append(f);
-      }
-      parent.append(s); strips.push(s); parent = s;
-    }
-    const last = strips[N - 1], sealBack = $('seal-back');
-    seal.style.transform = 'translateZ(3px)'; sealBack.style.transform = 'translateZ(2px) rotateY(180deg)'; last.append(seal, sealBack);
-    const layout = () => {                                // whole-pixel strips, so the gilt edge stays a clean line
-      const w = lid.offsetWidth, h = Math.round(w * .828 / N);
-      strips.forEach((s, i) => {
-        s.style.height = `${h}px`; s.style.top = i ? `${h}px` : 0;
-        for (const f of [s.children[0], s.children[1]]) { f.style.backgroundSize = `${w}px ${h * N}px`; f.style.backgroundPosition = `0 ${-i * h}px`; }
-      });
-      for (const el of [seal, sealBack]) el.style.top = `${w * .588 - (N - 1) * h}px`;
+    const N = 32, BENDS = 18, cv = $('flap'), g = cv.getContext('2d'), shadow = $('lid-shadow');
+    let p = 0, D = 1, W = 0, H = 0, src = null, pics = null, queued = false;
+    const make = (im, w, h, tint, pad = 0) => {            // pre-scaled copies, so each frame only copies pixels
+      const c = document.createElement('canvas'); c.width = Math.round(w + pad * 2); c.height = Math.round(h + pad * 2);
+      const q = c.getContext('2d'); q.imageSmoothingQuality = 'high';
+      if (pad) { q.shadowColor = 'rgba(50,14,8,.55)'; q.shadowBlur = pad * .6; q.shadowOffsetY = pad * .45; }
+      q.drawImage(im, pad, pad, w, h);
+      if (tint) { q.shadowColor = 'transparent'; q.globalCompositeOperation = 'source-atop'; q.fillStyle = tint; q.fillRect(0, 0, c.width, c.height); }
+      return c;
     };
-    layout(); addEventListener('resize', () => { if (!opened) layout(); });
-    const shadow = $('lid-shadow');
+    const layout = () => {
+      if (!pics) return;
+      D = Math.min(devicePixelRatio || 1, 2); W = lid.offsetWidth * D; H = W * 1.38;
+      cv.width = Math.round(W * 1.5); cv.height = Math.round(H * 1.58);
+      const fh = W * .828, s = W * .43, pad = Math.round(W * .035);
+      src = { fh, s, pad, out: make(pics[0], W, fh), ins: make(pics[1], W, fh), dark: make(pics[0], W, fh, '#000'),
+        wax: make(pics[2], s, s, null, pad), waxBack: make(pics[2], s, s, 'rgba(22,4,5,.62)') };
+      draw();
+    };
+    const draw = () => {
+      queued = false; if (!src) return;
+      const ox = W * .25, oy = H * .8, far = W * 3.2, mid = H * .46, { fh } = src, h = fh / N;
+      const tip = Math.PI * p, bend = .96 * Math.sin(Math.PI * clamp(p)), each = bend / BENDS;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
+      const view = (y, z) => { const s = far / (far - z); return [oy + mid + (y - mid) * s, s]; };
+      // one flat piece running from (y,z) at angle a, drawn as thin slices so its sides converge correctly
+      const plane = (im, sy, sh, len, y, z, a, width, shade) => {
+        const c = Math.cos(a), n = Math.sin(a), A = view(y, z), B = view(y + len * c, z + len * n);
+        const k = Math.max(1, Math.min(60, Math.ceil(width * Math.abs(B[1] - A[1]) / 1.5)));  // only as many slices as the taper needs
+        let prev = A;
+        for (let i = 1; i <= k; i++) {
+          const t = i / k, q = view(y + len * c * t, z + len * n * t), s = (prev[1] + q[1]) / 2, w = width * s;
+          // inner joins sit on whole pixels, so soft edges never overlap into lines
+          const e0 = im === src.wax && i === 1 ? prev[0] : Math.round(prev[0]), e1 = im === src.wax && i === k ? q[0] : Math.round(q[0]);
+          const top = Math.min(e0, e1), hh = Math.abs(e1 - e0), v0 = sy + sh * (i - 1) / k, vh = Math.min(sh / k + .5, im.height - v0);
+          const x = ox + W / 2 - w / 2; if (hh < .01) { prev = q; continue; }
+          if (q[0] >= prev[0]) { g.drawImage(im, 0, v0, im.width, vh, x, top, w, hh); if (shade > .012) { g.globalAlpha = shade; g.drawImage(src.dark, 0, v0, im.width, vh, x, top, w, hh); g.globalAlpha = 1; } }
+          else {                                          // folded past vertical: the slice runs upward
+            g.setTransform(1, 0, 0, -1, 0, 2 * top + hh); g.drawImage(im, 0, v0, im.width, vh, x, top, w, hh);
+            if (shade > .012) { g.globalAlpha = shade; g.drawImage(src.dark, 0, v0, im.width, vh, x, top, w, hh); g.globalAlpha = 1; }
+            g.setTransform(1, 0, 0, 1, 0, 0);
+          }
+          prev = q;
+        }
+      };
+      let a = tip - bend, y = 0, z = 0; const parts = [];
+      for (let i = 0; i < N; i++) {
+        if (i && i <= BENDS) a += each;
+        parts.push([i, y, z, a]); y += h * Math.cos(a); z += h * Math.sin(a);
+      }
+      const [ri, ry, rz, ra] = parts[BENDS + 1], up = W * .588 - ri * h, lift = W * .008;   // the stiff end that carries the wax
+      const wy = ry + up * Math.cos(ra) - Math.sin(ra) * lift, wz = rz + up * Math.sin(ra) + Math.cos(ra) * lift;
+      const faces = view(wy + src.s * Math.cos(ra), wz + src.s * Math.sin(ra))[0] > view(wy, wz)[0];
+      if (!faces) plane(src.waxBack, 0, src.waxBack.height, src.s, wy, wz, ra, src.s, 0);
+      for (const [i, sy, sz, sa] of parts) {
+        const front = view(sy + h * Math.cos(sa), sz + h * Math.sin(sa))[0] >= view(sy, sz)[0], c = Math.abs(Math.cos(sa));
+        plane(front ? src.out : src.ins, i * h, h, h, sy, sz, sa, W, (front ? .20 : .36) * (1 - c));
+      }
+      if (faces) {
+        const e = src.pad, c = Math.cos(ra), n = Math.sin(ra);
+        plane(src.wax, 0, src.wax.height, src.s + e * 2, wy - e * c, wz - e * n, ra, src.s + e * 2, 0);
+      }
+    };
     const set = (v) => {
-      p = v;
-      const tip = 180 * p, bend = 55 * Math.sin(Math.PI * clamp(p)), each = bend / BENDS; let a = tip - bend;
-      strips.forEach((s, i) => {
-        const r = i === 0 ? a : i <= BENDS ? each : 0; if (i) a += r;
-        s.style.transform = `rotateX(${r.toFixed(3)}deg)`;
-        const c = Math.cos(a * Math.PI / 180);            // light falls from the front
-        s.children[0].style.filter = `brightness(${(.80 + .20 * Math.max(0, c)).toFixed(3)})`;
-        s.children[1].style.filter = `brightness(${(.62 + .38 * Math.max(0, -c)).toFixed(3)})`;
-      });
-      shadow.style.opacity = (.34 * clamp(1 - p * 2.1)).toFixed(3);
-      shadow.style.transform = `translateY(${1.2 + p * 16}%) scale(${1 + p * .16})`;
+      if (v === p) return; p = v;
+      if (!queued) { queued = true; requestAnimationFrame(draw); }
+      shadow.style.opacity = clamp(1 - p * 2.1).toFixed(3);
+      shadow.style.transform = `translateY(${(1.2 + p * 16).toFixed(2)}%) scale(${(1 + p * .16).toFixed(3)})`;
       lid.classList.toggle('behind', p > .55);
       if (!opened && ready) for (const c of ['caption-top', 'caption-bottom']) $(c).style.opacity = clamp(1 - p * 9);
     };
@@ -459,8 +504,9 @@
       const f = (n) => { t0 = t0 || n; const t = clamp((n - t0) / ms); set(from + (target - from) * ease(t)); if (t < 1) requestAnimationFrame(f); else done(); };
       requestAnimationFrame(f);
     });
-    set(0);
-    return { set, to, get p() { return p; } };
+    const load = async () => { pics = await Promise.all(['env-flap.webp', 'env-liner.webp', 'seal.webp'].map(image)); layout(); };
+    addEventListener('resize', () => { if (!opened && lid.offsetWidth * D !== W) layout(); });
+    return { load, set, to, get p() { return p; } };
   })();
   const easeOut = (t) => 1 - (1 - t) ** 3, easeInOut = (t) => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
 
@@ -538,10 +584,15 @@
     await wait(700); swans.kiss();
     await wait(1600); $('more').style.visibility = 'visible'; animate($('more'), [{ opacity: 0 }, { opacity: 1 }], { duration: 1200 });
   };
-  const assets = Promise.all([
-    names.load().catch(() => { const t = document.querySelector('.names-text'); t.className = ''; t.style.cssText = 'color:var(--ink);font-size:9cqw'; $('names').remove(); }),
-    swans.load().then(swans.start).catch(swans.fallback),
-  ]);
+  // Heavy preparation waits until the envelope has landed, one job per pause, so nothing stutters.
+  let prepare; const landed = new Promise((r) => { prepare = r; });
+  const assets = landed.then(async () => {
+    await pause();
+    await names.load().catch(() => { const t = document.querySelector('.names-text'); t.className = ''; t.style.cssText = 'color:var(--ink);font-size:9cqw'; $('names').remove(); });
+    await pause();
+    await swans.load().catch(swans.fallback);
+    $('music').preload = 'auto';
+  });
 
   $('touch').addEventListener('click', () => swans.kiss());
   $('again').addEventListener('click', () => { scrollTo(0, 0); location.reload(); });
@@ -554,10 +605,10 @@
     const layers = [back, front, lid].map((el) => animate(el, [{ opacity: 0, transform: 'translateY(-46px) rotate(-3deg) scale(1.05)' }, { opacity: 1, transform: 'none' }], { duration: 1700, easing: 'cubic-bezier(.16,.8,.2,1)' }));
     Promise.all(layers).then(() => {
       for (const el of [back, front, lid]) { el.style.opacity = 1; el.getAnimations().forEach((a) => a.cancel()); }
-      tuck(); ready = true; if (queued) open(false);
+      tuck(); ready = true; prepare(); if (queued) open(false);
     });
     animate($('caption-top'), [{ opacity: 0 }, { opacity: 1 }], { duration: 900, delay: 700 }).then(() => { if (!opened) { $('caption-top').style.opacity = clamp(1 - flap.p * 9); $('caption-top').getAnimations().forEach((a) => a.cancel()); } });
     animate($('caption-bottom'), [{ opacity: 0 }, { opacity: 1 }], { duration: 900, delay: 1300 }).then(() => { if (!opened) { $('caption-bottom').style.opacity = clamp(1 - flap.p * 9); $('caption-bottom').getAnimations().forEach((a) => a.cancel()); } });
   };
-  Promise.all([...document.querySelectorAll('.envelope img')].map((i) => i.decode().catch(() => {}))).then(arrive);
+  Promise.all([flap.load(), ...[...document.querySelectorAll('.envelope img')].map((i) => i.decode().catch(() => {}))]).then(arrive);
 })();
