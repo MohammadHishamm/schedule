@@ -4,7 +4,7 @@
 (() => {
   'use strict';
 
-  const EVENT = new Date(2026, 11, 25, 18, 0, 0);
+  const EVENT = new Date('2026-12-25T18:00:00+02:00');
   const ART = '/invitation/';
   const $ = (id) => document.getElementById(id);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;

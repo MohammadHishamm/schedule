@@ -1,4 +1,4 @@
-const CACHE = 'daily-schedule-pwa-v4';
+const CACHE = 'daily-schedule-pwa-v5';
 const PRECACHE_URLS = [
   '/',
   '/index.html',

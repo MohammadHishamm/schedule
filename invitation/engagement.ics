@@ -6,9 +6,11 @@ METHOD:PUBLISH
 BEGIN:VEVENT
 UID:jana-mohamed-engagement-20261225
 DTSTAMP:20261215T000000Z
-DTSTART:20261225T180000
+DTSTART:20261225T160000Z
 SUMMARY:Jana & Mohamed's engagement
-LOCATION:Al Bayh Street
+LOCATION:Al Bayh St\, Al Abageyah\, El Mokattam\, Cairo
+DESCRIPTION:Map: https://maps.app.goo.gl/aFxa8W4Pb9xmNTnw9
+URL:https://maps.app.goo.gl/aFxa8W4Pb9xmNTnw9
 BEGIN:VALARM
 ACTION:DISPLAY
 DESCRIPTION:Jana & Mohamed's engagement is tomorrow
